@@ -2322,6 +2322,32 @@ class IB:
             self._logger.error("reqMarketRuleAsync: Timeout")
             return None
 
+    def reqShortableShares(self, contract: Contract):
+        """
+        Request shortable shares tiers for a contract (IBKR: reqShortableShares).
+        Returns a list of :class:`ShortableShares`.
+        """
+        return self._run(self.reqShortableSharesAsync(contract))
+
+    async def reqShortableSharesAsync(self, contract: Contract) -> list[ShortableShares]:
+        reqId = self.client.getReqId()
+        future = self.wrapper.startReq(reqId, contract)
+        ticker = self.wrapper.startTicker(reqId, contract, "snapshot")
+        # Generic tick 236 delivers shortableShares
+        self.client.reqMktData(reqId, contract, "236", True, False, [])
+        try:
+            await asyncio.wait_for(future, timeout=self.RequestTimeout)
+        except asyncio.TimeoutError:
+            self._logger.error("reqShortableSharesAsync: Timeout")
+        finally:
+            self.wrapper.endTicker(ticker, "snapshot")
+
+        val = getattr(ticker, "shortableShares", None)
+        tiers: list[ShortableShares] = []
+        if val is not None and val == val:  # not NaN
+            tiers.append(ShortableShares(tier=1, available=val))
+        return tiers
+
     async def reqHistoricalDataAsync(
         self,
         contract: Contract,

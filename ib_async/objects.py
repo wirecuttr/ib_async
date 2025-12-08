@@ -476,6 +476,17 @@ class SmartComponent:
 
 
 @dataclass(slots=True, frozen=True)
+class ShortableShares:
+    tier: int = 1
+    tierName: str | None = None
+    feeRate: float | None = None
+    available: float | None = None
+    minSize: float | None = None
+    maxSize: float | None = None
+    locateReqd: bool | None = None
+
+
+@dataclass(slots=True, frozen=True)
 class ConnectionStats:
     startTime: float
     duration: float
