@@ -43,6 +43,7 @@ from ib_async.objects import (
     TagValue,
     TradeLogEntry,
     WshEventData,
+    ShortableShares,
 )
 from ib_async.order import (
     BracketOrder,
