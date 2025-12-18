@@ -270,6 +270,7 @@ class IB:
     )
 
     RequestTimeout: float = 0
+    HistoricalNewsTimeoutSeconds: float = 10.0
     RaiseRequestErrors: bool = False
     MaxSyncedSubAccounts: int = 50
     TimezoneTWS: str = ""
@@ -2663,8 +2664,9 @@ class IB:
         self.client.reqHistoricalNews(
             reqId, conId, providerCodes, start, end, totalResults, historicalNewsOptions
         )
+        timeout = self.HistoricalNewsTimeoutSeconds if self.HistoricalNewsTimeoutSeconds else None
         try:
-            await asyncio.wait_for(future, 4)
+            await asyncio.wait_for(future, timeout=timeout)
             return future.result()
         except asyncio.TimeoutError:
             self._logger.error("reqHistoricalNewsAsync: Timeout")
