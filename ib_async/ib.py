@@ -1374,44 +1374,44 @@ class IB:
 
         Args:
             contract: Contract of interest.
-            genericTickList: Comma separated IDs of desired
-                generic ticks that will cause corresponding Ticker fields
-                to be filled:
+        genericTickList: Comma separated IDs of desired
+            generic ticks that will cause corresponding Ticker fields
+            to be filled:
 
-                =====  ================================================
-                ID     Ticker fields
-                =====  ================================================
-                100    ``putVolume``, ``callVolume`` (for options)
-                101    ``putOpenInterest``, ``callOpenInterest`` (for options)
-                104    ``histVolatility`` (for options)
-                105    ``avOptionVolume`` (for options)
-                106    ``impliedVolatility`` (for options)
-                162    ``indexFuturePremium``
-                165    ``low13week``, ``high13week``, ``low26week``,
-                       ``high26week``, ``low52week``, ``high52week``,
-                       ``avVolume``
-                221    ``markPrice``
-                225    ``auctionVolume``, ``auctionPrice``,
-                       ``auctionImbalance``
-                233    ``last``, ``lastSize``, ``rtVolume``, ``rtTime``,
-                       ``vwap`` (Time & Sales)
-                236    ``shortableShares``
-                258    ``fundamentalRatios`` (of type
-                       :class:`ib_async.objects.FundamentalRatios`)
-                293    ``tradeCount``
-                294    ``tradeRate``
-                295    ``volumeRate``
-                375    ``rtTradeVolume``
-                411    ``rtHistVolatility``
-                456    ``dividends`` (of type
-                       :class:`ib_async.objects.Dividends`)
-                588    ``futuresOpenInterest``
-                =====  ================================================
+        =====  ================================================
+        ID     Ticker fields
+        =====  ================================================
+        84     ``tickNews`` (news headlines; also available via 292)
+        100    ``putVolume``, ``callVolume`` (for options)
+        101    ``putOpenInterest``, ``callOpenInterest`` (for options)
+        104    ``histVolatility`` (for options)
+        105    ``avOptionVolume`` (for options)
+        106    ``impliedVolatility`` (for options)
+        162    ``indexFuturePremium``
+        165    ``low13week``, ``high13week``, ``low26week``, ``high26week``,
+               ``avVolume``
+        221    ``markPrice``
+        225    ``auctionVolume``, ``auctionPrice``,
+               ``auctionImbalance``
+        233    ``last``, ``lastSize``, ``rtVolume``, ``rtTime``,
+               ``vwap`` (Time & Sales)
+        236    ``shortableShares``
+        258    ``fundamentalRatios`` (of type
+               :class:`ib_async.objects.FundamentalRatios`)
+        293    ``tradeCount``
+        294    ``tradeRate``
+        295    ``volumeRate``
+        375    ``rtTradeVolume``
+        411    ``rtHistVolatility``
+        456    ``dividends`` (of type
+               :class:`ib_async.objects.Dividends`)
+        588    ``futuresOpenInterest``
+        =====  ================================================
 
-            snapshot: If True then request a one-time snapshot, otherwise
-                subscribe to a stream of realtime tick data.
-            regulatorySnapshot: Request NBBO snapshot (may incur a fee).
-            mktDataOptions: Unknown
+        snapshot: If True then request a one-time snapshot, otherwise
+        subscribe to a stream of realtime tick data.
+        regulatorySnapshot: Request NBBO snapshot (may incur a fee).
+        mktDataOptions: Unknown
         """
         reqId = self.client.getReqId()
         ticker = self.wrapper.startTicker(reqId, contract, "mktData")
@@ -1424,6 +1424,58 @@ class IB:
             mktDataOptions,
         )
         return ticker
+
+    async def reqMktDataAsync(
+        self,
+        contract: Contract,
+        genericTickList: str = "",
+        snapshot: bool = False,
+        regulatorySnapshot: bool = False,
+        mktDataOptions: list[TagValue] = [],
+    ) -> Ticker:
+        """
+        Asynchronous variant of :meth:`.reqMktData`.
+        Returns after the first tick arrives or the timeout elapses.
+        """
+        ticker = self.reqMktData(
+            contract,
+            genericTickList=genericTickList,
+            snapshot=snapshot,
+            regulatorySnapshot=regulatorySnapshot,
+            mktDataOptions=mktDataOptions,
+        )
+        timeout = max(1, int(self.RequestTimeout or 10))
+        loop = asyncio.get_event_loop()
+        start = loop.time()
+        # Wait for at least one tick (pendingTickers drives ticker.time/ticks)
+        while (
+            (ticker.time is None)
+            and not ticker.ticks
+            and not ticker.tickByTicks
+            and not ticker.domTicks
+            and (loop.time() - start) < timeout
+        ):
+            await asyncio.sleep(0.05)
+        return ticker
+
+    def reqTickNews(
+        self,
+        contract: Contract,
+        genericTickList: str = "292",
+        snapshot: bool = False,
+        regulatorySnapshot: bool = False,
+        mktDataOptions: list[TagValue] = [],
+    ) -> Ticker:
+        """
+        Convenience wrapper for requesting news headlines via tickNews (generic tick 292/84).
+        """
+        return self.reqMktData(
+            contract,
+            genericTickList=genericTickList,
+            snapshot=snapshot,
+            regulatorySnapshot=regulatorySnapshot,
+            mktDataOptions=mktDataOptions,
+        )
 
     def cancelMktData(self, contract: Contract) -> bool:
         """
